@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ThemeLens</title>
+<style>
+ body{font:15px/1.5 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1d2433}
+ textarea,input{width:100%;box-sizing:border-box;padding:.6rem;border:1px solid #bbc;border-radius:6px;font:inherit}
+ button{padding:.6rem 1.1rem;border:0;border-radius:6px;background:#2b5fd9;color:#fff;font:inherit;cursor:pointer;margin:.5rem .5rem .5rem 0}
+ button.alt{background:#e6e9f2;color:#1d2433}
+ .theme{margin:1rem 0;padding:.8rem 1rem;border:1px solid #dde;border-radius:8px}
+ .bar{height:10px;background:#2b5fd9;border-radius:5px}
+ .meta{color:#667;font-size:13px} blockquote{margin:.3rem 0;color:#445;border-left:3px solid #cfd6ee;padding-left:.6rem}
+ @media(prefers-color-scheme:dark){body{background:#12151d;color:#e6e9f2}textarea,input{background:#1b2030;color:inherit;border-color:#445}.theme{border-color:#334}button.alt{background:#2a3144;color:#e6e9f2}blockquote{color:#b8c0d8}}
+</style></head><body>
+<h1>ThemeLens</h1>
+<p class="meta">Paste open-ended survey responses (one per line). Get themes, sentiment and example quotes.</p>
+<input id="q" placeholder="Survey question (helps the model)">
+<textarea id="r" rows="9" placeholder="One response per line"></textarea>
+<button id="go">Analyze</button><button class="alt" id="sample">Load sample data</button><span id="status" class="meta"></span>
+<div id="out"></div>
+<script>
+const $=id=>document.getElementById(id), esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+$("sample").onclick=async()=>{const d=await (await fetch("/api/sample")).json();$("q").value=d.question;$("r").value=d.responses.join("\n")};
+$("go").onclick=async()=>{
+  const responses=$("r").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  $("status").textContent="Analyzing...";$("out").innerHTML="";
+  const res=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:$("q").value,responses})});
+  const d=await res.json(); $("status").textContent="";
+  if(!res.ok){$("out").textContent=d.detail||"Error";return}
+  $("out").innerHTML=`<p class="meta">${d.total} responses · mode: ${d.mode}${d.mode==="keyword"?" (set ANTHROPIC_API_KEY for LLM mode)":""} · uncoded: ${d.uncoded.length}</p>`+
+   d.themes.map(t=>`<div class="theme"><b>${esc(t.name)}</b> <span class="meta">${t.count} (${t.pct}%) · ${Object.entries(t.sentiment).map(([k,v])=>k+" "+v).join(", ")}</span>
+   <div class="bar" style="width:${t.pct}%"></div><div class="meta">${esc(t.definition)}</div>${t.quotes.map(x=>`<blockquote>${esc(x)}</blockquote>`).join("")}</div>`).join("");
+};
+</script></body></html>
